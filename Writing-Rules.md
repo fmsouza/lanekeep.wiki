@@ -97,10 +97,25 @@ Ordinary TypeScript. `m` holds the captures, keyed by name without the `@`.
 | `ctx.isImportedFrom(node, module)` | Whether it came from a module |
 | `ctx.isShadowed(node)` | Whether an outer binding of the same name is hidden |
 | `ctx.report(node, { message? })` | Report a violation |
-| `ctx.fix(...)` | Offer a fix |
+| `ctx.report(node, { fix })` | Offer a replacement — see below |
 | `ctx.filePath` / `ctx.fileText` / `ctx.root` | The file being checked |
 | `ctx.readFile(path)` / `ctx.fileExists(path)` | Tracked reads, confined to the project root |
 | `ctx.emitFact(...)` / `ctx.facts` / `ctx.files` | Cross-file rules |
+
+### Offering a fix
+
+A fix is a field on the options object, not a method of its own:
+
+```ts
+ctx.report(node, {
+  message: 'use a named export',
+  fix: { node, text: 'export const parse = ...', safe: true },
+})
+```
+
+Only a fix marked `safe: true` is applied by `--fix`. Anything else is a suggestion — shown,
+never written — because the cautious mistake costs a manual edit and the other one rewrites
+someone's code silently.
 
 There is **no clock, no randomness, no network, no `fs`, no `process`**. Not restricted —
 absent from the context. Two runs over identical input produce byte-identical output, which is
