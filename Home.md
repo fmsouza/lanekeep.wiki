@@ -13,13 +13,14 @@ answer to **"the agent keeps doing this wrong."**
 
 ## By language
 
-lanekeep checks five languages. Each guide covers installing it in that ecosystem, what to put
+lanekeep checks six languages. Each guide covers installing it in that ecosystem, what to put
 in the config, which built-in rules apply, and a worked custom rule.
 
 | Language | Guide | Extensions |
 | --- | --- | --- |
 | Go | [Go](Go) | `.go` |
 | Python | [Python](Python) | `.py`, `.pyi` |
+| Rust | [Rust](Rust) | `.rs` |
 | TypeScript / JavaScript | [TypeScript and JavaScript](TypeScript-and-JavaScript) | `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, `.jsx` |
 
 ## One thing worth knowing up front

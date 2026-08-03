@@ -9,6 +9,7 @@
 
 - [Go](Go)
 - [Python](Python)
+- [Rust](Rust)
 - [TypeScript and JavaScript](TypeScript-and-JavaScript)
 
 **In the repository**
