@@ -1,5 +1,11 @@
-A rule is a TypeScript program. That is true whether it checks Go, Python or TypeScript — see
-[Home](Home) for why one embedded language rather than one per target.
+A rule is a TypeScript program — whether it checks Go, Python, Rust or TypeScript — and this
+page covers that form, the one every project starts from. A rule can *also* be a WebAssembly
+component authored in
+[Rust](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-rust-rules.md),
+[Go](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-go-rules.md) or
+[Python](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-python-rules.md); the
+host API, the ids, the card and the query below are the same contract in every form, so
+nothing on this page is TypeScript-only except the syntax.
 
 ## Anatomy
 
@@ -45,7 +51,7 @@ export default defineRule({
 
 ### `language`
 
-Which languages the rule applies to — `'go'`, `'python'`, `'typescript'`, `'tsx'`,
+Which languages the rule applies to — `'go'`, `'python'`, `'rust'`, `'typescript'`, `'tsx'`,
 `'javascript'`, or an array. **Defaults to `['typescript', 'tsx']`.**
 
 This is load-bearing. **The grammar is chosen by the file, not by the rule**, and a rule does
@@ -60,9 +66,17 @@ is what gets fed back to whoever has to act on the violation — increasingly an
 
 ### `gates`
 
-Cheap rejections before any parsing. `fileContains` takes literal substrings; a file whose raw
+Cheap rejections before any parsing, four of them: `pathMatches`, `pathNotMatches`,
+`fileContains`, `fileNotContains`. `fileContains` takes literal substrings; a file whose raw
 bytes never contain one is never parsed at all. Free performance on any rule with a
 distinctive token.
+
+**`fileContains` is an *and*.** Every listed substring must be present, so a rule matching
+either of two tokens cannot express its gate as `['a', 'b']` — that rejects any file with only
+one, and the rule reports nothing while looking healthy. There is no *or* form for inclusion;
+omit the gate when no single substring covers every case. (`fileNotContains` does *or* over
+exclusion — a file containing any listed substring is skipped — which is a different job, not
+the missing inclusion form.)
 
 ### `query`
 
@@ -75,6 +89,30 @@ Write the narrowest query that captures what you need. `check` then only refines
 
 Several patterns in one query are alternatives; each match calls `check` once. That is how a
 rule covers `context.Context` and `*context.Context`, which differ by a `pointer_type` node.
+
+**A rule spanning grammars with different vocabulary declares one query per language.** A
+single string applies to every declared language, which works while the grammars agree —
+`typescript` and `tsx` do. Python spells a call `call` where the other grammars say
+`call_expression`, so a rule covering both maps each language to its own query:
+
+```ts
+language: ['typescript', 'tsx', 'python'],
+query: {
+  typescript: '(call_expression) @call',
+  tsx: '(call_expression) @call',
+  python: '(call) @call',
+},
+```
+
+Every declared language must have an entry and every entry must name a declared language — a
+mismatch is a config-load error naming the language, not a rule that silently never fires.
+
+**Text predicates filter matches in Rust, before your handler.** `#eq?`, `#not-eq?`,
+`#match?`, `#not-match?`, `#any-of?` and `#not-any-of?` (plus the `any-` forms) narrow what
+`check` sees, which is cheaper than filtering in the handler. `#match?` runs on a
+deterministic regex engine with no backreferences or lookaround. A predicate tree-sitter
+would silently ignore — `#is?`, `#set!`, or anything unknown — is refused at compile time
+instead.
 
 ### `check(ctx, m)`
 
@@ -91,10 +129,11 @@ Ordinary TypeScript. `m` holds the captures, keyed by name without the `@`.
 | `ctx.parent(node)` / `ctx.ancestors(node)` | Ascend |
 | `ctx.closestAncestor(node, query)` | Nearest ancestor matching a query, with its captures |
 | `ctx.querySubtree(node, query)` | Run a query inside a subtree |
-| `ctx.line(node)` / `ctx.column(node)` | Position |
+| `ctx.line(node)` / `ctx.column(node)` / `ctx.loc(node)` | Position |
+| `ctx.structureFingerprint(node)` | `{ hash, nodes }` — the subtree's shape, identifiers and literals erased |
 | `ctx.bindingKind(node)` | How a name was introduced, or nothing if unresolved |
-| `ctx.resolvesToImport(node, { module, name })` | Whether a name is a given import |
-| `ctx.isImportedFrom(node, module)` | Whether it came from a module |
+| `ctx.resolvesToImport(node, module, name?)` | Whether a name is a given import |
+| `ctx.isImportedFrom(node, pattern)` | Whether it came from a matching module |
 | `ctx.isShadowed(node)` | Whether an outer binding of the same name is hidden |
 | `ctx.report(node, { message? })` | Report a violation |
 | `ctx.report(node, { fix })` | Offer a replacement — see below |
@@ -132,7 +171,7 @@ says. Every supported language carries resolution, so this works the same on all
 
 `bindingKind` returns a string: `import`, `const`, `let`, `var`, `param`, `function`, `class`,
 `catch-param`, `assignment`, `loop`, `context-manager`, `comprehension`, `type`, `receiver`,
-`type-param` — or nothing when the name does not resolve.
+`type-param`, `module`, `trait` — or nothing when the name does not resolve.
 
 ## Testing a rule
 
@@ -148,13 +187,23 @@ lanekeep check --watch
 
 A rule needing a whole-corpus view emits facts in `check` and consumes them in `reduce`.
 `reduce` never sees parse trees — only facts and the file list — which is what keeps cross-file
-rules parallel and cacheable. See
+rules parallel and cacheable. `lanekeep/no-unused-exports`, `lanekeep/no-circular-imports` and
+`lanekeep/duplicate-implementation` are the shipped examples. See
 [docs/cross-file-rules.md](https://github.com/fmsouza/lanekeep/blob/main/docs/cross-file-rules.md).
+
+## Shared helpers
+
+Two modules the built-ins are made of are importable from project rules too:
+`lanekeep/paths` (module resolution — `resolveImport`, `dirname`, `join`) and
+`lanekeep/patterns` (the `*` globs and `!` carve-outs `no-restricted-imports` and
+`no-restricted-calls` share — `matches`, `appliesTo`).
 
 ## Editor types
 
-**Not shipped yet.** `defineRule` resolves inside the sandbox at run time, so rules execute
-correctly with nothing installed, but there is no package supplying TypeScript definitions for
-`ctx`. The table above and
-[§6 of the architecture](https://github.com/fmsouza/lanekeep/blob/main/docs/architecture.md)
-are the reference in the meantime.
+The `lanekeep` npm package ships TypeScript definitions for the whole host API — generated
+from the same WIT world the engine is built against, so drift is a build failure rather than
+a documentation bug (two members deviate on purpose and say so in the file's header). With
+the package installed, `import { defineRule } from 'lanekeep'` gives you
+completion and checking in any editor; nothing about it runs in Node, and a project that does
+not use npm can still point its editor at the file in the repository
+([packages/lanekeep/index.d.ts](https://github.com/fmsouza/lanekeep/blob/main/packages/lanekeep/index.d.ts)).

@@ -28,6 +28,7 @@ nothing installed** — VS Code and most others read it directly.
 | `namespaces` | `string[]` | Rule-id namespaces beyond `local` |
 | `severity` | `object` | Override a rule's own severity, by id |
 | `timeouts` | `object` | `rule` and `global` budgets, in milliseconds |
+| `suppressions` | `object` | Policy on suppression comments — see below |
 
 ### `rules`
 
@@ -46,7 +47,15 @@ An **object** calls it with options, which is what a rule taking configuration e
 ] } }
 ```
 
-Built-ins are `lanekeep/<name>`. Your own rules are paths, starting `./`.
+Built-ins are `lanekeep/<name>`. Your own rules are paths, starting `./` — a TypeScript
+module, or a compiled WebAssembly component (`./rules/mine.wasm`).
+
+**Six built-ins are factories and refuse the bare string form**: `no-restricted-imports`,
+`no-restricted-calls`, `no-unused-exports`, `no-circular-imports`, `no-assertionless-test`
+and `duplicate-implementation` fail to load as `"lanekeep/<name>"` with `missing 'id'` — use
+the object form, with `"options": {}` where the defaults are useful (they are for all but the
+two restriction rules, whose options are their whole content). The other seven built-ins —
+the three remaining TypeScript modules and the four components — load bare.
 
 ### `namespaces`
 
@@ -94,19 +103,26 @@ export default defineConfig({
 })
 ```
 
-Both formats compile to the same thing before anything reads them, so they cannot differ in
-behavior. `lanekeep.json` wins if a project has both.
+Both formats converge on the same validation and produce the same runs; `lanekeep.json` wins
+if a project has both. One asymmetry is worth knowing: the four built-ins that ship as
+WebAssembly components — `no-unwrap`, `no-glob-import`, `no-package-init`,
+`no-context-in-struct` — can only be named from a `lanekeep.json`. A TypeScript config that
+imports one is refused at load with a message saying exactly that.
 
 ## Suppressions
 
 ```ts
 // lanekeep-ignore-next-line lanekeep/no-default-export reason: legacy entry point
 export default parse
+
+// lanekeep-ignore-next-line lanekeep/no-default-export reason: gone with the router rewrite expires: 2026-12-31
+export default routes
 ```
 
-The reason is **mandatory**. An optional expiry is supported. A directive that does not work —
-a missing reason, a bare rule id, an unreadable date — is reported rather than silently doing
-nothing.
+The reason is **mandatory**. `expires: YYYY-MM-DD` is optional; past the date the directive is
+reported (it still silences — a deadline should not become an avalanche the day it passes,
+but the report makes the run red). A directive that does not work — a missing reason, a bare
+rule id, an unreadable date — is reported rather than silently doing nothing.
 
 ```bash
 lanekeep check --report-unused-suppressions
@@ -114,3 +130,31 @@ lanekeep check --report-unused-suppressions
 
 finds the ones that no longer silence anything, which is otherwise a decision about code that
 has since changed and nothing will ever tell you.
+
+### `suppressions`: policy
+
+Suppression is the escape hatch an agent reaches for first, and by default the only demand is
+a reason — which an agent will happily fabricate. The `suppressions` block lets the project
+say which shapes of directive it accepts:
+
+```json
+{
+  "suppressions": {
+    "requireExpiry": true,
+    "maxExpiryDays": 90,
+    "forbidFileScope": true
+  }
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `requireExpiry` | A valid directive with no `expires:` is reported |
+| `maxExpiryDays` | An expiry more than this many days after today is reported (min `1`) |
+| `forbidFileScope` | Any `lanekeep-ignore-file` directive is reported |
+
+All three default off, so an existing config changes nothing. A policy violation is an
+ordinary `lanekeep/suppression` violation at the directive's own position — the directive
+still silences what it names, but the run exits `1`, so the policy cannot be bought off. And
+**`lanekeep/suppression` cannot itself be suppressed**: a directive naming it silences
+nothing, or the policy would police nothing.

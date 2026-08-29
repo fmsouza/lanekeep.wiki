@@ -1,5 +1,9 @@
-lanekeep checks `.py` and `.pyi` files. Rules are TypeScript programs matching a Python syntax
-tree — see [Home](Home) for why.
+lanekeep checks `.py` and `.pyi` files. A rule about Python code is, by default, a TypeScript
+program matching a Python syntax tree — see [Home](Home) — and can also be a WebAssembly
+component written in Python:
+[docs/authoring-python-rules.md](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-python-rules.md)
+is the playbook for that lane. The TypeScript form below is the zero-toolchain path, and the
+one the Python-targeting built-ins themselves use.
 
 ## Install
 
@@ -89,6 +93,17 @@ def add(item, into=None):
 
 The default is evaluated once, at definition, so every call without the argument shares one
 list. A project defining its own `list`, `dict` or `set` is not reported.
+
+### And the three that cover every language
+
+`lanekeep/no-restricted-calls` ("no `requests.*` outside the HTTP client"),
+`lanekeep/no-assertionless-test` (a `def test*` with no `assert` statement, `self.assert*`,
+`self.fail` or `pytest.raises`) and `lanekeep/duplicate-implementation` (the same function
+written twice, anywhere in the corpus — two bodies differing only in docstrings still count)
+all apply to Python. All three are factories, so use the object form: `"options": {}` gives
+the last two their defaults, while `no-restricted-calls` does nothing until you give it
+`restrictions`. Details in
+[built-in rules](https://github.com/fmsouza/lanekeep/blob/main/docs/built-in-rules.md).
 
 ## Writing a Python rule
 

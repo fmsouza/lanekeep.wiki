@@ -13,8 +13,10 @@ answer to **"the agent keeps doing this wrong."**
 
 ## By language
 
-lanekeep checks six languages. Each guide covers installing it in that ecosystem, what to put
-in the config, which built-in rules apply, and a worked custom rule.
+lanekeep parses six grammars across four ecosystems (`typescript` and `tsx` are genuinely
+different grammars, and `javascript` covers the `.js` family). Each guide covers installing it
+in that ecosystem, what to put in the config, which built-in rules apply, and a worked custom
+rule.
 
 | Language | Guide | Extensions |
 | --- | --- | --- |
@@ -25,18 +27,24 @@ in the config, which built-in rules apply, and a worked custom rule.
 
 ## One thing worth knowing up front
 
-**Rules are written in TypeScript, whatever language they check.** A rule about Go code is a
-TypeScript program that matches a Go syntax tree.
+**Rules are TypeScript by default, whatever language they check** — a rule about Go code is,
+most simply, a TypeScript program that matches a Go syntax tree. A rule can *also* be a
+WebAssembly component, authored in
+[Rust](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-rust-rules.md),
+[Go](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-go-rules.md) or
+[Python](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-python-rules.md), and a
+config cannot tell the difference: `lanekeep/no-unwrap` names the rule, not its
+implementation. Four of the thirteen built-ins ship that way today — the two that check Rust
+are written in Rust, the two that check Go in Go.
 
-That is a deliberate choice rather than a JavaScript bias. Rules need to be *programs* — loops,
-data structures, reading other files — because the conventions worth enforcing are too specific
-for any fixed vocabulary of predicates. One embedded language keeps the sandbox, the cache and
-the host API single-implementation, and TypeScript is the one most teams already have someone
-who writes.
+Either way, rules are *programs* — loops, data structures, reading other files — because the
+conventions worth enforcing are too specific for any fixed vocabulary of predicates.
+TypeScript is the form a project starts from: no toolchain, no build step, the rule is a
+`.ts` file beside your code.
 
 **You do not need Node, Python or Go installed to run lanekeep.** It is a single static binary
-with the JavaScript engine compiled in. A runtime is needed only to *install* it from that
-ecosystem's index.
+with the JavaScript engine and the WebAssembly runtime compiled in. A runtime is needed only
+to *install* it from that ecosystem's index.
 
 Configuration is **not** TypeScript — `lanekeep.json` is plain data, so a Go or Python team
 never writes a `.ts` file except when authoring an actual rule.

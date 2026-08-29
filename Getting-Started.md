@@ -35,6 +35,7 @@ lanekeep/rules/<starter>.ts   # a worked example you can edit
 | --- | --- | --- |
 | Go | `local/no-fmt-println` | `lanekeep/no-package-init` |
 | Python | `local/no-print` | `lanekeep/no-broad-except` |
+| Rust | `local/no-dbg` | `lanekeep/no-unwrap` |
 | TypeScript | `local/no-debugger` | `lanekeep/no-default-export` |
 
 ## 3. Check

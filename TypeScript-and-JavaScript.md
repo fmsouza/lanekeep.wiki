@@ -86,8 +86,27 @@ Emits facts in `check` and consumes them in `reduce`.
 Cross-file. Reports import cycles, which make module initialization order load-bearing and
 undefined-at-import bugs possible.
 
-Both cross-file rules **are skipped by `--staged` and `--since`**, and named on stderr when
-they are. A whole-corpus rule over a subset gives a wrong answer, not a smaller one.
+### And the three that cover every language
+
+`lanekeep/no-restricted-calls` is the call-expression sibling of `no-restricted-imports` —
+same `from` globs, same `!` carve-outs, matched against the callee as written:
+
+```json
+{ "rule": "lanekeep/no-restricted-calls", "options": { "restrictions": [
+  { "call": "console.*", "from": ["!src/logging/**"], "reason": "route it through the logger" },
+  { "call": "fetch", "reason": "use the API client" }
+] } }
+```
+
+`lanekeep/no-assertionless-test` reports an `it(...)`/`test(...)` whose body never calls
+`expect*` or `assert*` — the coverage-padding test that passes forever. And
+`lanekeep/duplicate-implementation` (cross-file) fingerprints every function body and reports
+the same shape written twice, whatever the names and literals were changed to. All three are
+factories: enable them with the object form, `"options": {}` for the defaults.
+
+Cross-file rules — `no-unused-exports`, `no-circular-imports`, `duplicate-implementation` —
+**are skipped by `--staged` and `--since`**, and named on stderr when they are. A
+whole-corpus rule over a subset gives a wrong answer, not a smaller one.
 
 ## Writing a rule
 

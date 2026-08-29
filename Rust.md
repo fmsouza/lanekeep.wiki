@@ -1,5 +1,8 @@
-lanekeep checks `.rs` files. Rules are TypeScript programs matching a Rust syntax tree — see
-[Home](Home) for why.
+lanekeep checks `.rs` files. A rule about Rust code is, by default, a TypeScript program
+matching a Rust syntax tree — see [Home](Home) — and can also be a WebAssembly component
+written in Rust itself: both Rust-checking built-ins are, and
+[docs/authoring-rust-rules.md](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-rust-rules.md)
+is the playbook. The TypeScript form below is the zero-toolchain path.
 
 ## Install
 
@@ -11,7 +14,7 @@ lanekeep check
 Pin it, so every developer and CI agree on the version:
 
 ```bash
-cargo install --locked lanekeep-cli@0.5.0
+cargo install --locked lanekeep-cli@0.8.1
 ```
 
 Rust has no equivalent of `go.mod`'s `tool` directive or `package.json`'s `devDependencies`, so
@@ -107,6 +110,21 @@ turns on or a suppression on every assertion.
 **What it cannot tell apart:** a method genuinely named `expect` on your own type — a mock
 builder, say — is reported like `Result::expect`. Telling them apart needs type information,
 which lanekeep deliberately does not have.
+
+Both Rust-checking built-ins ship as WebAssembly components, so their options cross as JSON
+data: name them in a `lanekeep.json` — bare for the defaults, or with `options` — and note a
+`lanekeep.config.ts` cannot import them (it is refused at load, saying exactly that).
+
+### And the three that cover every language
+
+`lanekeep/no-restricted-calls` ("no `std::process::exit` outside `main.rs`" — restrictions
+are spelled as written, `std::fs::*` or `*.unwrap_or_default`),
+`lanekeep/no-assertionless-test` (a `#[test]` fn with no `assert*!` — `#[should_panic]` tests
+are exempt, and `#[tokio::test]` counts as a test) and `lanekeep/duplicate-implementation`
+(the same `fn` body twice, anywhere in the corpus) all apply to Rust. All three are
+factories, so use the object form: `"options": {}` gives the last two their defaults, while
+`no-restricted-calls` does nothing until you give it `restrictions`. Details in
+[built-in rules](https://github.com/fmsouza/lanekeep/blob/main/docs/built-in-rules.md).
 
 ## Writing a Rust rule
 

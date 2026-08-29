@@ -1,5 +1,8 @@
-lanekeep checks `.go` files. Rules are TypeScript programs matching a Go syntax tree — see
-[Home](Home) for why.
+lanekeep checks `.go` files. A rule about Go code is, by default, a TypeScript program
+matching a Go syntax tree — see [Home](Home) — and can also be a WebAssembly component
+written in Go itself: both Go-checking built-ins are, and
+[docs/authoring-go-rules.md](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-go-rules.md)
+is the playbook. The TypeScript form below is the zero-toolchain path.
 
 ## Install
 
@@ -63,8 +66,9 @@ caller intended — a long-lived client holds the context of whichever request h
 it, and cancelling that request cancels unrelated work. Both `context.Context` and
 `*context.Context` are reported.
 
-**Known false positive:** a package aliased to `context` and exposing a `Context` is reported
-like the standard library's. `bindingKind` says a name is an import, not *which module*.
+**Aliases resolve by import, not by spelling.** `import ctxpkg "context"` is still reported —
+the qualifier resolves to the standard library whatever it is locally named — and a
+third-party package aliased *to* `context` is not, because it is not that module.
 
 ### `lanekeep/no-package-init`
 
@@ -81,6 +85,18 @@ when it happens — and two packages registering into a shared map depend on an 
 states. Every `init` in a file is reported; Go permits several, which is what makes the
 ordering hard to reason about. A *method* named `init` is not reported: it is called
 explicitly.
+
+### And the three that cover every language
+
+`lanekeep/no-restricted-calls` ("no `fmt.*` outside the CLI layer"),
+`lanekeep/no-assertionless-test` (a `func Test*` that never calls `t.Error*`, `t.Fatal*`,
+`t.Fail*` or testify's `assert.*`/`require.*` — a test that calls `t.Skip*` is exempt, and a
+`tt`-named receiver needs `"assertions": { "go": ["tt."] }`) and
+`lanekeep/duplicate-implementation` (the same function written twice, anywhere in the corpus)
+all apply to Go. All three are factories, so use the object form: `"options": {}` gives the
+last two their defaults, while `no-restricted-calls` does nothing until you give it
+`restrictions`. Details in
+[built-in rules](https://github.com/fmsouza/lanekeep/blob/main/docs/built-in-rules.md).
 
 ## Writing a Go rule
 
