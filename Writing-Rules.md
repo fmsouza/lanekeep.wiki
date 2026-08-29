@@ -1,11 +1,17 @@
-A rule is a TypeScript program — whether it checks Go, Python, Rust or TypeScript — and this
-page covers that form, the one every project starts from. A rule can *also* be a WebAssembly
-component authored in
+A rule is written in one of two forms, and a config cannot tell them apart. A **TypeScript
+module** is the zero-toolchain default — a `.ts` file beside your code, run by the engine
+compiled into the binary — and it is the form this page shows. A **WebAssembly component** is
+the same rule authored in
 [Rust](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-rust-rules.md),
 [Go](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-go-rules.md) or
-[Python](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-python-rules.md); the
-host API, the ids, the card and the query below are the same contract in every form, so
-nothing on this page is TypeScript-only except the syntax.
+[Python](https://github.com/fmsouza/lanekeep/blob/main/docs/authoring-python-rules.md),
+compiled ahead of time and named by its `.wasm` path — so a Rust team can write its rules in
+Rust, which is how the Rust-checking and Go-checking built-ins are themselves written.
+
+The authoring language and the checked language are independent either way: a rule about Go
+code is most simply a TypeScript program matching a Go syntax tree. The host API, the ids,
+the card and the query below are one contract in every form, so nothing on this page is
+TypeScript-only except the syntax.
 
 ## Anatomy
 
